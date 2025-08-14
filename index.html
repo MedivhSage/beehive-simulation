@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Beehive Construction Simulation</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #0f1720ee;
+      --text: #e9f0ff;
+      --muted: #9fb3c8;
+      --accent: #ffd166;
+      --accent-2: #06d6a0;
+      --accent-3: #118ab2;
+      --accent-4: #ef476f;
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(1200px 800px at 70% -20%, #12202e, var(--bg));
+      color: var(--text);
+      font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas:
+        "header header"
+        "sidebar main"
+        "footer footer";
+      height: 100%;
+    }
+
+    header {
+      grid-area: header;
+      backdrop-filter: blur(8px);
+      background: linear-gradient(90deg, #0e141aff, #0e141acc);
+      border-bottom: 1px solid #1e2a36;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+      letter-spacing: 0.3px;
+      font-weight: 700;
+    }
+
+    header .badge {
+      font-size: 12px;
+      color: var(--bg);
+      background: var(--accent);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    aside {
+      grid-area: sidebar;
+      background: var(--panel);
+      border-right: 1px solid #1e2a36;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .group h2 {
+      margin: 8px 0 6px 0;
+      font-size: 13px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .readout {
+      font-variant-numeric: tabular-nums;
+      min-width: 62px;
+      text-align: right;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #112131;
+      border: 1px solid #203244;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: #36506a; }
+
+    main {
+      grid-area: main;
+      position: relative;
+      overflow: hidden;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .legend {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      background: #0e161fbb;
+      border: 1px solid #203244;
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+    }
+
+    .legend h3 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .legend .row {
+      display: grid;
+      grid-template-columns: 14px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin: 3px 0;
+      font-size: 12px;
+    }
+
+    .legend .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid #2a3b4d;
+    }
+
+    footer {
+      grid-area: footer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-top: 1px solid #1e2a36;
+      background: #0e141acc;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .note { color: #b6c8da; }
+
+    .kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background: #132235;
+      padding: 1px 5px;
+      border-radius: 6px;
+      border: 1px solid #1f3044;
+      color: #cde3ff;
+    }
+
+    .progressbar {
+      height: 6px; border-radius: 999px; background: #12263a; overflow: hidden; border: 1px solid #1d3249;
+    }
+    .progressbar > i {
+      display: block; height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); width: 0%;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <h1>Beehive Construction Simulation</h1>
+      <span class="badge">Standalone HTML</span>
+    </header>
+    <aside>
+      <div class="group">
+        <h2>Colony Settings</h2>
+        <div class="slider-row">
+          <label for="colonySize">Colony size (workers)</label>
+          <span class="readout" id="colonySizeOut">120</span>
+        </div>
+        <input id="colonySize" type="range" min="10" max="400" step="10" value="120" />
+
+        <div class="slider-row">
+          <label for="resources">Resource availability</label>
+          <span class="readout" id="resourcesOut">1.00</span>
+        </div>
+        <input id="resources" type="range" min="0" max="2" step="0.01" value="1" />
+
+        <div class="slider-row">
+          <label for="buildBias">Build vs store (0–1)</label>
+          <span class="readout" id="buildBiasOut">0.50</span>
+        </div>
+        <input id="buildBias" type="range" min="0" max="1" step="0.01" value="0.5" />
+
+        <div class="btn-row">
+          <button id="resetBtn">Reset world</button>
+          <button id="pauseBtn" aria-pressed="false">Pause</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Stats</h2>
+        <div>Cells built: <b id="cellsBuilt">0</b></div>
+        <div>Honey stored: <b id="honeyStored">0.0</b></div>
+        <div>Active workers: <b id="activeWorkers">0</b></div>
+        <div class="progressbar" title="Hive growth progress">
+          <i id="growthBar" style="width:0%"></i>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>How it works</h2>
+        <p class="note">A hexagonal lattice starts empty. Workers forage based on <em>resource availability</em>, bring nectar, and either build new wax cells or fill built cells with honey. The <em>colony size</em> controls worker count and build rate. Trails show worker paths; brighter cells indicate more honey.</p>
+        <p class="note">Controls: <span class="kbd">Space</span> pause, <span class="kbd">R</span> reset. Scroll to zoom, drag to pan.</p>
+      </div>
+
+      <!--
+        Developer notes (feel free to customize):
+        - To tweak grid size, change GRID_RADIUS in the script.
+        - Colors and speeds are near the top of the script for easy tuning.
+      -->
+    </aside>
+    <main>
+      <canvas id="sim" aria-label="Beehive simulation canvas"></canvas>
+      <div class="legend" aria-hidden="true">
+        <h3>Legend</h3>
+        <div class="row"><span class="swatch" style="background:#1b2a38"></span>Empty/unbuilt cell</div>
+        <div class="row"><span class="swatch" style="background:#2a3f54"></span>Building (wax)</div>
+        <div class="row"><span class="swatch" style="background:#7a5d2a"></span>Built (empty)</div>
+        <div class="row"><span class="swatch" style="background:#f3b64d"></span>Honey</div>
+        <div class="row"><span class="swatch" style="background:#77d1c2"></span>Worker bee</div>
+        <div class="row"><span class="swatch" style="background:#00ffd41a"></span>Path trail</div>
+        <div class="row"><span class="swatch" style="background:#ef476f"></span>Entrance</div>
+        <div class="row"><span class="swatch" style="background:#06d6a0"></span>Flowers</div>
+      </div>
+    </main>
+    <footer>
+      <div>Made with ❤️ in pure HTML + Canvas + JS. No libraries.</div>
+      <div>Tip: Increase resources to see honey storage accelerate.</div>
+    </footer>
+  </div>
+
+<script>
+(() => {
+  // ======= Simulation parameters (tweakables) =======
+  const GRID_RADIUS = 12;           // Hex radius in axial coords (overall hive size)
+  const HEX_SIZE = 18;              // Pixel size of hex radius
+  const BUILD_RATE = 0.12;          // Base build progress per deposit
+  const HONEY_PER_TRIP = 0.25;      // Base nectar amount delivered per successful trip
+  const EVAP_TRAIL = 0.965;         // Trail decay per frame
+  const MAX_HONEY_PER_CELL = 1.0;   // Cell capacity
+  const MAX_BUILD = 1.0;            // Build progress to mark built
+  const BEE_SPEED = 70;             // Pixels per second
+  const TURN_RATE = 7.0;            // How quickly bees steer (radians/s)
+
+  // Colors
+  const COL_EMPTY = "#1b2a38";
+  const COL_BUILDING = "#2a3f54";
+  const COL_BUILT = "#7a5d2a";
+  const COL_HONEY = "#f3b64d";
+  const COL_BEE = "#77d1c2";
+  const COL_TRAIL = "rgba(0,255,212,0.08)";
+  const COL_ENTRANCE = "#ef476f";
+  const COL_FLOWER = "#06d6a0";
+
+  // ======= DOM =======
+  const canvas = document.getElementById('sim');
+  const ctx = canvas.getContext('2d');
+  const colonySlider = document.getElementById('colonySize');
+  const colonyOut = document.getElementById('colonySizeOut');
+  const resourcesSlider = document.getElementById('resources');
+  const resourcesOut = document.getElementById('resourcesOut');
+  const buildBiasSlider = document.getElementById('buildBias');
+  const buildBiasOut = document.getElementById('buildBiasOut');
+  const cellsBuiltOut = document.getElementById('cellsBuilt');
+  const honeyStoredOut = document.getElementById('honeyStored');
+  const activeWorkersOut = document.getElementById('activeWorkers');
+  const growthBar = document.getElementById('growthBar');
+  const resetBtn = document.getElementById('resetBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+
+  let paused = false;
+  pauseBtn.addEventListener('click', ()=>{
+    paused = !paused; pauseBtn.setAttribute('aria-pressed', String(paused));
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+  });
+
+  // ======= Canvas sizing & camera =======
+  const camera = { x: 0, y: 0, scale: 1 };
+  function resize() {
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const { clientWidth:w, clientHeight:h } = canvas;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  const ro = new ResizeObserver(resize); ro.observe(canvas);
+  resize();
+
+  // Pan & zoom
+  let isPanning = false, panStart = {x:0,y:0}, camStart = {x:0,y:0};
+  canvas.addEventListener('mousedown', (e)=>{ isPanning = true; panStart.x=e.clientX; panStart.y=e.clientY; camStart.x=camera.x; camStart.y=camera.y; });
+  window.addEventListener('mousemove', (e)=>{ if(!isPanning) return; camera.x = camStart.x + (e.clientX-panStart.x)/camera.scale; camera.y = camStart.y + (e.clientY-panStart.y)/camera.scale; });
+  window.addEventListener('mouseup', ()=>{ isPanning=false; });
+  canvas.addEventListener('wheel', (e)=>{ e.preventDefault(); const scale = Math.exp(-e.deltaY*0.001); const mx = (e.offsetX - canvas.clientWidth/2)/camera.scale - camera.x; const my = (e.offsetY - canvas.clientHeight/2)/camera.scale - camera.y; camera.x -= mx*(scale-1); camera.y -= my*(scale-1); camera.scale *= scale; }, { passive:false });
+  window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ paused=!paused; pauseBtn.click(); } if(e.key==='r' || e.key==='R'){ resetWorld(); }});
+
+  // ======= Hex math (axial coords: q, r) =======
+  const sqrt3 = Math.sqrt(3);
+  function axialToPixel(q, r) {
+    const x = HEX_SIZE * (sqrt3 * q + sqrt3/2 * r);
+    const y = HEX_SIZE * (3/2 * r);
+    return {x, y};
+  }
+  function hexCorners(q, r) {
+    const {x, y} = axialToPixel(q, r);
+    const pts = [];
+    for (let i=0;i<6;i++) {
+      const a = Math.PI/6 + i * Math.PI/3; // pointy-top
+      pts.push({x: x + HEX_SIZE*Math.cos(a), y: y + HEX_SIZE*Math.sin(a)});
+    }
+    return pts;
+  }
+
+  // Generate hex grid in a radius
+  function generateGrid(radius) {
+    const cells = new Map();
+    for (let q = -radius; q <= radius; q++) {
+      const r1 = Math.max(-radius, -q - radius);
+      const r2 = Math.min(radius, -q + radius);
+      for (let r = r1; r <= r2; r++) {
+        const key = q+","+r;
+        cells.set(key, { q, r, build: 0, honey: 0, trail: 0, built: false });
+      }
+    }
+    return cells;
+  }
+
+  // Neighbor directions (axial)
+  const DIRS = [ [1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1] ];
+  function neighbors(q,r){ return DIRS.map(([dq,dr])=>[q+dq,r+dr]); }
+
+  // ======= World state =======
+  let world = {};
+
+  function resetWorld() {
+    const cells = generateGrid(GRID_RADIUS);
+    // Start with a tiny built nucleus at center
+    const center = cells.get('0,0');
+    center.build = MAX_BUILD; center.built = true;
+    // entrance: slightly below center
+    const entrance = { ...axialToPixel(0, 3), radius: HEX_SIZE*0.55 };
+
+    // scatter flowers (resource nodes) around the hive
+    const flowers = [];
+    const flowerRing = GRID_RADIUS + 4;
+    for (let i=0;i<8;i++){
+      const ang = (i/8)*Math.PI*2 + (i%2?0.2:-0.2);
+      const q = Math.round(Math.cos(ang)*flowerRing);
+      const r = Math.round(Math.sin(ang)*flowerRing);
+      const p = axialToPixel(q, r);
+      flowers.push({ x: p.x + (Math.random()-0.5)*40, y: p.y + (Math.random()-0.5)*40, richness: 1 });
+    }
+
+    world = { cells, entrance, flowers, bees: [], time: 0, builtCount: 1, honeyTotal: 0 };
+    spawnBees();
+    syncStats();
+  }
+
+  function spawnBees(){
+    const desired = parseInt(colonySlider.value,10);
+    const n = Math.max(1, desired);
+    const bees = [];
+    for(let i=0;i<n;i++){
+      bees.push(makeBee());
+    }
+    world.bees = bees;
+  }
+
+  function makeBee(){
+    const angle = Math.random()*Math.PI*2;
+    const start = { x: world.entrance.x + Math.cos(angle)*10, y: world.entrance.y + Math.sin(angle)*10 };
+    return {
+      x: start.x, y: start.y, vx: 0, vy: 0, heading: angle, carrying: 0,
+      state: 'forage', // forage -> toFlower -> toHive -> deposit/build
+      target: pickFlower(),
+      trail: []
+    };
+  }
+
+  function pickFlower(){
+    const f = world.flowers[Math.floor(Math.random()*world.flowers.length)];
+    return f;
+  }
+
+  // ======= Simulation helpers =======
+  function lerp(a,b,t){ return a + (b-a)*t; }
+  function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+
+  // Find next build candidate: any unbuilt cell adjacent to a built cell
+  function pickBuildCell(){
+    const candidates = [];
+    for(const cell of world.cells.values()){
+      if(cell.built) {
+        for(const [nq,nr] of neighbors(cell.q, cell.r)){
+          const key = nq+","+nr; const n = world.cells.get(key);
+          if(n && !n.built) { candidates.push(n); }
+        }
+      }
+    }
+    if(!candidates.length) return null;
+    return candidates[Math.floor(Math.random()*candidates.length)];
+  }
+
+  function pickHoneyCell(){
+    // Prefer built cells with remaining capacity
+    const candidates = [];
+    for(const cell of world.cells.values()){
+      if(cell.built && cell.honey < MAX_HONEY_PER_CELL) candidates.push(cell);
+    }
+    if(!candidates.length) return null;
+    // Slightly bias closer to entrance (rough heuristic)
+    candidates.sort((a,b)=>{
+      const pa = axialToPixel(a.q,a.r), pb = axialToPixel(b.q,b.r);
+      const da = (pa.x-world.entrance.x)**2 + (pa.y-world.entrance.y)**2;
+      const db = (pb.x-world.entrance.x)**2 + (pb.y-world.entrance.y)**2;
+      return da - db;
+    });
+    // Use a soft-random pick among top 40%
+    const cutoff = Math.max(1, Math.floor(candidates.length*0.4));
+    return candidates[Math.floor(Math.random()*cutoff)];
+  }
+
+  // Convert cell to pixel center
+  function cellCenter(cell){ return axialToPixel(cell.q, cell.r); }
+
+  // ======= Update loop =======
+  let lastT = performance.now();
+  function step(now){
+    const dt = Math.max(0.001, Math.min(0.033, (now-lastT)/1000));
+    lastT = now; if(!paused) update(dt); draw(); requestAnimationFrame(step);
+  }
+
+  function update(dt){
+    world.time += dt;
+
+    // Adjust bee count live if slider changed
+    const desired = parseInt(colonySlider.value,10);
+    if(world.bees.length !== desired){
+      if(world.bees.length < desired){
+        const add = Math.min(10, desired - world.bees.length);
+        for(let i=0;i<add;i++) world.bees.push(makeBee());
+      } else {
+        world.bees.splice(desired);
+      }
+    }
+
+    // Trails decay & small stochastic resource richness sway
+    for(const cell of world.cells.values()){
+      cell.trail *= EVAP_TRAIL;
+    }
+    for(const f of world.flowers){
+      const base = parseFloat(resourcesSlider.value);
+      f.richness = clamp01(0.6*base + 0.4*(0.5+0.5*Math.sin(world.time*0.3 + f.x*0.01)));
+    }
+
+    const buildBias = parseFloat(buildBiasSlider.value);
+
+    // Update bees
+    let honeyGainFrame = 0;
+    for(const bee of world.bees){
+      // Steering toward current target
+      let tx, ty;
+      if(bee.state==='forage' || bee.state==='toFlower'){ tx = bee.target.x; ty = bee.target.y; }
+      else if(bee.state==='toHive' || bee.state==='deposit') { tx = world.entrance.x; ty = world.entrance.y; }
+      else { tx = world.entrance.x; ty = world.entrance.y; }
+
+      // Add gentle noise to pathing
+      const jitter = 0.6; tx += (Math.random()-0.5)*jitter*20; ty += (Math.random()-0.5)*jitter*20;
+
+      const dx = tx - bee.x, dy = ty - bee.y; const dist = Math.hypot(dx,dy) + 1e-6;
+      const desiredHeading = Math.atan2(dy, dx);
+      let d = desiredHeading - bee.heading;
+      // wrap to [-pi, pi]
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      bee.heading += Math.max(-TURN_RATE*dt, Math.min(TURN_RATE*dt, d));
+      const speed = BEE_SPEED * (0.9 + Math.random()*0.2);
+      bee.vx = Math.cos(bee.heading)*speed;
+      bee.vy = Math.sin(bee.heading)*speed;
+      bee.x += bee.vx*dt; bee.y += bee.vy*dt;
+
+      // Leave trail into closest cell
+      const hc = pixelToNearestCell(bee.x, bee.y);
+      if(hc){ hc.trail = Math.min(1, hc.trail + 0.35); }
+
+      // State transitions
+      if((bee.state==='forage' || bee.state==='toFlower') && dist < 18){
+        // gather nectar proportional to resource availability
+        const nectar = HONEY_PER_TRIP * (0.3 + 0.7*bee.target.richness);
+        bee.carrying = nectar;
+        bee.state = 'toHive';
+      }
+      if(bee.state==='toHive' && Math.hypot(bee.x-world.entrance.x, bee.y-world.entrance.y) < 18){
+        bee.state = 'deposit';
+      }
+      if(bee.state==='deposit'){
+        // Decide whether to build new cell or fill honey
+        const actionBuild = Math.random() < buildBias;
+        if(actionBuild){
+          const c = pickBuildCell();
+          if(c){
+            c.build = Math.min(MAX_BUILD, c.build + BUILD_RATE*bee.carrying*(1 + 0.6*Math.random()));
+            if(c.build >= MAX_BUILD && !c.built){ c.built = true; world.builtCount++; }
+          }
+        } else {
+          const c = pickHoneyCell();
+          if(c){
+            const before = c.honey;
+            c.honey = Math.min(MAX_HONEY_PER_CELL, c.honey + bee.carrying*(0.8 + 0.4*Math.random()));
+            honeyGainFrame += (c.honey - before);
+          }
+        }
+        bee.carrying = 0;
+        bee.state = 'forage';
+        bee.target = pickFlower();
+      }
+
+      // Keep bees loosely within world
+      if(Math.hypot(bee.x, bee.y) > (GRID_RADIUS+10)*HEX_SIZE*sqrt3) {
+        bee.heading += Math.PI; // turn around
+      }
+    }
+    world.honeyTotal += honeyGainFrame;
+
+    // UI outputs
+    syncStats();
+  }
+
+  function syncStats(){
+    colonyOut.textContent = world.bees.length;
+    resourcesOut.textContent = parseFloat(resourcesSlider.value).toFixed(2);
+    buildBiasOut.textContent = parseFloat(buildBiasSlider.value).toFixed(2);
+    cellsBuiltOut.textContent = world.builtCount;
+    honeyStoredOut.textContent = world.honeyTotal.toFixed(1);
+    activeWorkersOut.textContent = world.bees.length;
+    const totalCells = world.cells.size;
+    const pct = 100 * (world.builtCount / totalCells);
+    growthBar.style.width = pct.toFixed(1) + '%';
+  }
+
+  // Map pixel to nearest cell (approximate by rounding axial coords)
+  function pixelToAxial(x,y){
+    // inverse of axialToPixel for pointy-top
+    const q = (sqrt3/3 * x - 1/3 * y) / (HEX_SIZE/1);
+    const r = (2/3 * y) / (HEX_SIZE/1);
+    return cubeRound(axialToCube(q,r));
+  }
+  function axialToCube(q,r){ return { x:q, y:-q-r, z:r }; }
+  function cubeToAxial(x,y,z){ return { q:x, r:z }; }
+  function cubeRound(c){
+    let rx = Math.round(c.x), ry = Math.round(c.y), rz = Math.round(c.z);
+    const x_diff = Math.abs(rx - c.x), y_diff = Math.abs(ry - c.y), z_diff = Math.abs(rz - c.z);
+    if(x_diff > y_diff && x_diff > z_diff){ rx = -ry - rz; }
+    else if(y_diff > z_diff){ ry = -rx - rz; }
+    else { rz = -rx - ry; }
+    return cubeToAxial(rx, ry, rz);
+  }
+  function pixelToNearestCell(x,y){
+    const a = pixelToAxial(x,y);
+    const key = a.q+","+a.r;
+    return world.cells.get(key);
+  }
+
+  // ======= Rendering =======
+  function draw(){
+    const { width:W, height:H } = canvas;
+    ctx.clearRect(0,0,W,H);
+
+    // Camera transform
+    ctx.save();
+    ctx.translate(W/2, H/2);
+    ctx.scale(camera.scale, camera.scale);
+    ctx.translate(camera.x, camera.y);
+
+    // Draw trails as soft overlay
+    for(const cell of world.cells.values()){
+      if(cell.trail > 0.01){
+        const {x,y} = axialToPixel(cell.q, cell.r);
+        const alpha = Math.min(0.35, cell.trail * 0.2);
+        ctx.fillStyle = `rgba(0,255,212,${alpha.toFixed(3)})`;
+        drawHex(x,y,HEX_SIZE*0.92);
+        ctx.fill();
+      }
+    }
+
+    // Draw cells
+    for(const cell of world.cells.values()){
+      const {x,y} = axialToPixel(cell.q, cell.r);
+      // Base
+      let color = COL_EMPTY;
+      if(cell.built && cell.honey <= 0.001) color = COL_BUILT;
+      if(!cell.built && cell.build > 0) color = COL_BUILDING;
+
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#0b1722";
+      ctx.lineWidth = 1;
+      drawHex(x, y, HEX_SIZE*0.96);
+      ctx.fill();
+      ctx.stroke();
+
+      // Honey fill as inner hex
+      if(cell.honey > 0){
+        const t = clamp01(cell.honey / MAX_HONEY_PER_CELL);
+        ctx.fillStyle = COL_HONEY;
+        drawHex(x, y, HEX_SIZE*0.8 * (0.2 + 0.8*t));
+        ctx.fill();
+      }
+
+      // Building rim indicator
+      if(!cell.built && cell.build>0){
+        const t = clamp01(cell.build / MAX_BUILD);
+        ctx.strokeStyle = `rgba(255,255,255,${0.25+0.5*t})`;
+        ctx.lineWidth = 1.5;
+        drawHex(x,y,HEX_SIZE*0.92);
+        ctx.stroke();
+      }
+    }
+
+    // Entrance
+    ctx.fillStyle = COL_ENTRANCE; ctx.strokeStyle = "#3b0b17"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(world.entrance.x, world.entrance.y, HEX_SIZE*0.55, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+    // Flowers
+    for(const f of world.flowers){
+      const s = 5 + 10*f.richness;
+      ctx.fillStyle = COL_FLOWER; ctx.strokeStyle = "#0c3a30";
+      ctx.beginPath(); ctx.arc(f.x, f.y, s, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+
+    // Bees
+    for(const bee of world.bees){
+      drawBee(bee.x, bee.y, bee.heading, bee.carrying);
+    }
+
+    ctx.restore();
+  }
+
+  function drawHex(cx, cy, r){
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const a = Math.PI/6 + i*Math.PI/3;
+      const x = cx + r*Math.cos(a);
+      const y = cy + r*Math.sin(a);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+  }
+
+  function drawBee(x,y,heading,carrying){
+    ctx.save();
+    ctx.translate(x,y); ctx.rotate(heading);
+    // body
+    ctx.fillStyle = COL_BEE; ctx.strokeStyle = "#0f2733"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0,0,6,3,0,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    // head
+    ctx.beginPath(); ctx.arc(6,0,2,0,Math.PI*2); ctx.fill();
+    // wings
+    ctx.globalAlpha = 0.6 + 0.4*Math.sin(performance.now()/50);
+    ctx.fillStyle = "#d6f7ff"; ctx.beginPath(); ctx.ellipse(-1,-3,3,1.6,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-1, 3,3,1.6,0,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // carrying glow
+    if(carrying>0){
+      ctx.fillStyle = COL_HONEY; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(-4,0,2+carrying*2,0,Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  // ======= UI bindings =======
+  function bindUI(){
+    const updateReads = () => {
+      colonyOut.textContent = colonySlider.value;
+      resourcesOut.textContent = parseFloat(resourcesSlider.value).toFixed(2);
+      buildBiasOut.textContent = parseFloat(buildBiasSlider.value).toFixed(2);
+    };
+    colonySlider.addEventListener('input', updateReads);
+    resourcesSlider.addEventListener('input', updateReads);
+    buildBiasSlider.addEventListener('input', updateReads);
+
+    resetBtn.addEventListener('click', ()=>{ resetWorld(); });
+  }
+
+  // ======= Boot =======
+  bindUI();
+  resetWorld();
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>
